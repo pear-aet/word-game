@@ -22,28 +22,49 @@ export const TOP_WORDS = 3;
 // Scoring: a word of length L scores L*L, times the combo multiplier.
 export const SCORE = { base: 1, comboStep: 1 };
 
+/** Bonus tiles: a fresh tile has this chance of carrying a points
+ * multiplier (2x or 3x). Using one in a word multiplies the word's points
+ * by the best multiplier among the tiles used. */
+export const BONUS = { chance2x: 0.18, chance3x: 0.06 };
+
+/** Fever: reaching this combo starts Fever for FEVER_SECONDS — all points
+ * double while it lasts. */
+export const FEVER = { combo: 3, seconds: 12 };
+
+/** Long words buy time: 5+ letters add TIME_BONUS_5S, 7+ add TIME_BONUS_7S. */
+export const TIME_BONUS = { len5: 2, len7: 4 };
+
+/** Floating score popups rise and fade over this many seconds. */
+export const POPUP_SECONDS = 1.1;
+
 // Letter weights for fresh tiles, roughly English frequency.
 export const LETTER_BAG =
   'EEEEEEEEEEEEAAAAAAAAAIIIIIIIIIOOOOOOOONNNNNNRRRRRRTTTTTTLLLLSSSSUUUUDDDDGGGBBCCMMPPFFHHVVWWYYKJXQZ';
 
 export const PALETTE = {
-  backdrop: '#f4ead8',
+  backdrop: '#1d2b53',
   paper: '#fffaf0',
   ink: '#2b2620',
   muted: '#7a6f5d',
-  accent: '#c2571b',
-  accentSoft: '#e8a06a',
+  accent: '#ff6b35',
+  accentSoft: '#ffa07a',
   tile: '#fdf6e3',
   tileEdge: '#d8c9a8',
-  tileSelected: '#c2571b',
+  tileSelected: '#ff6b35',
   tileSelectedText: '#fffaf0',
   tileChain: '#2e7d5b',
   tileChainText: '#fffaf0',
+  tileBonus2: '#ffd23f',
+  tileBonus2Text: '#5b3a00',
+  tileBonus3: '#c77dff',
+  tileBonus3Text: '#fffaf0',
   good: '#2e7d5b',
   bad: '#b3352b',
   panel: '#fffaf0',
-  timer: '#c2571b',
+  timer: '#ff6b35',
   timerBack: '#e3d5b8',
+  fever: '#ff9f1c',
+  feverGlow: 'rgba(255, 159, 28, 0.25)',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';

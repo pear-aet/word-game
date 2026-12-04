@@ -3,7 +3,7 @@
 // centred, the margin filled with the backdrop colour. Flat rectangles,
 // canvas text for the HUD and the panels. Text that holds a number is
 // rebuilt only when the number changes, so a frame allocates nothing.
-import { FIELD, FONT, GRID, MIN_WORD, PALETTE, ROUND_SECONDS } from './config.js';
+import { FEVER, FIELD, FONT, GRID, MIN_WORD, PALETTE, POPUP_SECONDS, ROUND_SECONDS } from './config.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -35,6 +35,7 @@ export function createRenderer(canvas) {
   const bestLabel = cachedLabel('Best ');
   const timeLabel = cachedLabel('');
   const comboLabel = cachedLabel('Combo x');
+  const feverLabel = cachedLabel('FEVER x2 — ');
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
@@ -96,9 +97,10 @@ export function createRenderer(canvas) {
 
   function drawGrid(state) {
     const selected = new Set(state.selection);
+    const fever = state.feverLeft > 0;
     // Selection path: a line through the selected tiles, in order.
     if (state.selection.length > 1) {
-      context.strokeStyle = PALETTE.accent;
+      context.strokeStyle = fever ? PALETTE.fever : PALETTE.accent;
       context.lineWidth = 6;
       context.lineCap = 'round';
       context.beginPath();
@@ -117,10 +119,26 @@ export function createRenderer(canvas) {
       // When a chain is active and nothing is selected yet, tint the tiles
       // that can start the next word.
       const isChainStart = state.selection.length === 0 && state.chain !== '' && state.letters[cell] === state.chain;
-      context.fillStyle = isSelected ? PALETTE.tileSelected : isChainStart ? PALETTE.tileChain : PALETTE.tile;
+      const mult = state.bonus[cell];
+      let fill = PALETTE.tile;
+      let letterColor = PALETTE.ink;
+      if (isSelected) {
+        fill = PALETTE.tileSelected;
+        letterColor = PALETTE.tileSelectedText;
+      } else if (isChainStart) {
+        fill = PALETTE.tileChain;
+        letterColor = PALETTE.tileChainText;
+      } else if (mult === 3) {
+        fill = PALETTE.tileBonus3;
+        letterColor = PALETTE.tileBonus3Text;
+      } else if (mult === 2) {
+        fill = PALETTE.tileBonus2;
+        letterColor = PALETTE.tileBonus2Text;
+      }
+      context.fillStyle = fill;
       context.fillRect(r.x, r.y, r.width, r.height);
-      context.strokeStyle = PALETTE.tileEdge;
-      context.lineWidth = 2;
+      context.strokeStyle = fever ? PALETTE.fever : PALETTE.tileEdge;
+      context.lineWidth = isSelected || mult > 1 ? 3 : 2;
       context.strokeRect(r.x, r.y, r.width, r.height);
       context.textBaseline = 'middle';
       text(
@@ -128,9 +146,14 @@ export function createRenderer(canvas) {
         r.x + r.width / 2,
         r.y + r.height / 2 + 2,
         52,
-        isSelected ? PALETTE.tileSelectedText : isChainStart ? PALETTE.tileChainText : PALETTE.ink,
+        letterColor,
         'center',
       );
+      // Bonus multiplier badge in the tile's corner.
+      if (mult > 1 && !isSelected) {
+        context.textBaseline = 'top';
+        text(`x${mult}`, r.x + r.width - 10, r.y + 6, 20, letterColor, 'right');
+      }
       if (isSelected) {
         const order = state.selection.indexOf(cell) + 1;
         context.textBaseline = 'top';
@@ -139,12 +162,37 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawPopups(state) {
+    for (const popup of state.popups) {
+      const r = tileRect(popup.cell);
+      const progress = popup.age / POPUP_SECONDS;
+      const rise = progress * 48;
+      const alpha = 1 - progress;
+      context.globalAlpha = alpha;
+      context.textBaseline = 'middle';
+      text(
+        popup.text,
+        r.x + r.width / 2,
+        r.y - 8 - rise,
+        popup.big ? 40 : 30,
+        popup.big ? PALETTE.fever : PALETTE.good,
+        'center',
+      );
+      context.globalAlpha = 1;
+    }
+  }
+
   function drawHud(state, best) {
+    const fever = state.feverLeft > 0;
     // Title and timer bar across the top.
     context.textBaseline = 'top';
-    text('Letter Link', 96, 28, 44, PALETTE.ink, 'left');
-    text(scoreLabel(state.score), 580, 28, 32, PALETTE.ink, 'left');
-    text(bestLabel(best), 1080, 28, 32, PALETTE.muted, 'right');
+    text('Letter Link', 96, 28, 44, PALETTE.paper, 'left');
+    text(scoreLabel(state.score), 580, 28, 32, PALETTE.paper, 'left');
+    text(bestLabel(best), 1080, 28, 32, PALETTE.accentSoft, 'right');
+    // Fever banner under the title when it is running.
+    if (fever) {
+      text(feverLabel(`${Math.ceil(state.feverLeft)}s`), 96, 78, 30, PALETTE.fever, 'left');
+    }
     // Timer bar.
     const barX = 96;
     const barY = 96;
@@ -152,20 +200,24 @@ export function createRenderer(canvas) {
     const barH = 14;
     context.fillStyle = PALETTE.timerBack;
     context.fillRect(barX, barY, barW, barH);
-    context.fillStyle = state.timeLeft <= 10 ? PALETTE.bad : PALETTE.timer;
-    context.fillRect(barX, barY, barW * (state.timeLeft / ROUND_SECONDS), barH);
-    text(timeLabel(Math.ceil(state.timeLeft) + 's'), 1200, 88, 28, state.timeLeft <= 10 ? PALETTE.bad : PALETTE.ink, 'right');
+    context.fillStyle = fever ? PALETTE.fever : state.timeLeft <= 10 ? PALETTE.bad : PALETTE.timer;
+    context.fillRect(barX, barY, barW * Math.min(1, state.timeLeft / ROUND_SECONDS), barH);
+    text(timeLabel(Math.ceil(state.timeLeft) + 's'), 1200, 88, 28, state.timeLeft <= 10 ? PALETTE.bad : PALETTE.paper, 'right');
 
     // Right panel.
     context.fillStyle = PALETTE.panel;
     context.fillRect(PANEL.x, PANEL.y, PANEL.width, PANEL.height);
-    context.strokeStyle = PALETTE.tileEdge;
-    context.lineWidth = 2;
+    context.strokeStyle = fever ? PALETTE.fever : PALETTE.tileEdge;
+    context.lineWidth = fever ? 4 : 2;
     context.strokeRect(PANEL.x, PANEL.y, PANEL.width, PANEL.height);
     const px = PANEL.x + 28;
     context.textBaseline = 'top';
     text(`Chain: ${state.chain === '' ? 'any letter' : `start with ${state.chain}`}`, px, PANEL.y + 22, 30, PALETTE.accent, 'left');
     text(comboLabel(state.combo), PANEL.x + PANEL.width - 28, PANEL.y + 22, 30, PALETTE.muted, 'right');
+    // Fever hint: how many more words until Fever starts.
+    if (!fever && state.combo > 0 && state.combo < FEVER.combo) {
+      text(`${FEVER.combo - state.combo} more word${FEVER.combo - state.combo > 1 ? 's' : ''} to FEVER`, px, PANEL.y + 56, 20, PALETTE.fever, 'left');
+    }
     // Current word, big.
     const word = state.current === '' ? '—' : state.current;
     text(word, px, PANEL.y + 78, 52, PALETTE.ink, 'left');
@@ -227,6 +279,11 @@ export function createRenderer(canvas) {
     'Click neighbouring letters to spell a word, 3 letters or more.',
     'The twist — the chain: every word after the first must start',
     'with the last letter of the word before it. Green tiles start it.',
+    'Gold tiles are x2, purple tiles are x3 —',
+    'use one and the word pays double or triple.',
+    'Chain 3 words in a row and FEVER starts:',
+    '12 seconds of double points.',
+    'Long words buy time: 5 letters +2s, 7 letters +4s.',
     'A word scores its length squared, times your combo.',
     'Used letters are replaced, so the grid keeps changing.',
     '90 seconds. Click a tile, drag across tiles, Enter to submit,',
@@ -255,15 +312,22 @@ export function createRenderer(canvas) {
         `Score ${state.score}`,
         `Words found: ${state.found.length}`,
         state.bestWord === '' ? 'No word found' : `Best word: ${state.bestWord}`,
-      ];
+        state.feverCount > 0 ? `Fever reached ${state.feverCount} time${state.feverCount > 1 ? 's' : ''}` : '',
+      ].filter((line) => line !== '');
       // The three highest-scoring words, so the end screen shows what paid.
       for (const entry of state.topWords) lines.push(`${entry.word}  +${entry.points}`);
       lines.push(bestLabel(best));
       drawPanel('Time up!', lines, 'Press Space or click to play again');
       return;
     }
+    // Fever glow over the whole field while it runs.
+    if (state.feverLeft > 0) {
+      context.fillStyle = PALETTE.feverGlow;
+      context.fillRect(0, 0, FIELD.width, FIELD.height);
+    }
     drawGrid(state);
     drawHud(state, best);
+    drawPopups(state);
     if (screen === SCREEN_PAUSED) {
       drawPanel('Paused', ['The letters will wait for you.'], 'Press P to resume');
     }
