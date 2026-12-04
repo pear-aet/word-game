@@ -1,0 +1,37 @@
+# Letter Link
+
+[![make.fun](https://make.fun/badge.svg)](https://make.fun/)
+[![make.fun bounty](https://make.fun/badge-bounty.svg)](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![make.fun entry](https://make.fun/badge-entry.svg)](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+
+A word game people want to play: a 4×4 letter grid, a chain rule that turns every word into the next word's starting letter, and 90 seconds to chain as many as you can. Built for the [make.fun best word game bounty](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01) — $100, top 10 paid, judged head-to-head by an AI judge on fun and originality. Next round Dec 4 11:46 CST, deadline Dec 7 04:00 CST.
+
+## The game
+
+A 4×4 grid of letter tiles. Click neighbouring letters (including diagonals) to spell a word, 3 letters or more, then submit it.
+
+**The twist — the chain:** every word after the first must start with the last letter of the word before it. The tiles that can start the next word glow green, and the chain letter is shown big in the panel. A word scores its length squared, times your combo — and the combo rises with every consecutive valid word, so chaining long words pays. Used letters are replaced, so the grid keeps changing.
+
+90 seconds a round. Click a tile or drag across tiles, Enter to submit, Backspace to clear, P to pause. Your best score is kept in the browser.
+
+A chain in play: **REACT** (+25) ends in T, so the next word must start with T — **TREAD** (+50) ends in D, so the next must start with D. Each link raises the combo, and a long word on a high combo is where the points are.
+
+## Play it
+
+```sh
+node serve.ts
+# open http://localhost:8080
+```
+
+No build step, no network. Static files under `game/`, `game/index.html` is the page.
+
+## Files
+
+- `game/src/config.js` — tuning numbers, colours, letter weights
+- `game/src/words.js` — the built-in word list
+- `game/src/world.js` — grid, chain rule, scoring, combo, timer
+- `game/src/input.js` — keyboard and pointer input
+- `game/src/render.js` — drawing: grid, HUD, panels
+- `game/src/shots.js` — the screenshot scenes
+- `game/src/main.js` — boot and the game loop
+- `main.ts` — hands the entry in (copies `game/` and `screenshots/`, writes `dossier.json`)
