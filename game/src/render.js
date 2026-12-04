@@ -3,7 +3,7 @@
 // centred, the margin filled with the backdrop colour. Flat rectangles,
 // canvas text for the HUD and the panels. Text that holds a number is
 // rebuilt only when the number changes, so a frame allocates nothing.
-import { FEVER, FIELD, FONT, GRID, MIN_WORD, PALETTE, POPUP_SECONDS, ROUND_SECONDS } from './config.js';
+import { DROP_SECONDS, FEVER, FIELD, FONT, GRID, MIN_WORD, PALETTE, POPUP_SECONDS, RARE_LETTERS, ROUND_SECONDS } from './config.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -120,6 +120,8 @@ export function createRenderer(canvas) {
       // that can start the next word.
       const isChainStart = state.selection.length === 0 && state.chain !== '' && state.letters[cell] === state.chain;
       const mult = state.bonus[cell];
+      const isRare = RARE_LETTERS.includes(state.letters[cell]);
+      const isHot = state.letters[cell] === state.hotLetter;
       let fill = PALETTE.tile;
       let letterColor = PALETTE.ink;
       if (isSelected) {
@@ -135,16 +137,20 @@ export function createRenderer(canvas) {
         fill = PALETTE.tileBonus2;
         letterColor = PALETTE.tileBonus2Text;
       }
+      // A refilled tile drops in from above, easing out over DROP_SECONDS.
+      const drop = state.dropAge[cell] < DROP_SECONDS ? 1 - state.dropAge[cell] / DROP_SECONDS : 0;
+      const dy = drop * drop * -40;
+      const inset = drop * 6;
       context.fillStyle = fill;
-      context.fillRect(r.x, r.y, r.width, r.height);
-      context.strokeStyle = fever ? PALETTE.fever : PALETTE.tileEdge;
-      context.lineWidth = isSelected || mult > 1 ? 3 : 2;
-      context.strokeRect(r.x, r.y, r.width, r.height);
+      context.fillRect(r.x + inset, r.y + dy + inset, r.width - inset * 2, r.height - inset * 2);
+      context.strokeStyle = isHot ? PALETTE.fever : fever ? PALETTE.fever : PALETTE.tileEdge;
+      context.lineWidth = isSelected || mult > 1 || isHot ? 3 : 2;
+      context.strokeRect(r.x + inset, r.y + dy + inset, r.width - inset * 2, r.height - inset * 2);
       context.textBaseline = 'middle';
       text(
         state.letters[cell],
         r.x + r.width / 2,
-        r.y + r.height / 2 + 2,
+        r.y + dy + r.height / 2 + 2,
         52,
         letterColor,
         'center',
@@ -152,12 +158,23 @@ export function createRenderer(canvas) {
       // Bonus multiplier badge in the tile's corner.
       if (mult > 1 && !isSelected) {
         context.textBaseline = 'top';
-        text(`x${mult}`, r.x + r.width - 10, r.y + 6, 20, letterColor, 'right');
+        text(`x${mult}`, r.x + r.width - 10, r.y + dy + 6, 20, letterColor, 'right');
+      }
+      // Rare letter dot, and a flame mark on the round's hot letter.
+      if (isRare && !isSelected) {
+        context.fillStyle = PALETTE.accent;
+        context.beginPath();
+        context.arc(r.x + 14, r.y + dy + r.height - 14, 5, 0, Math.PI * 2);
+        context.fill();
+      }
+      if (isHot && !isSelected) {
+        context.textBaseline = 'top';
+        text('HOT', r.x + 10, r.y + dy + 6, 16, PALETTE.fever, 'left');
       }
       if (isSelected) {
         const order = state.selection.indexOf(cell) + 1;
         context.textBaseline = 'top';
-        text(String(order), r.x + 8, r.y + 6, 18, PALETTE.tileSelectedText, 'left');
+        text(String(order), r.x + 8, r.y + dy + 6, 18, PALETTE.tileSelectedText, 'left');
       }
     }
   }
@@ -178,6 +195,21 @@ export function createRenderer(canvas) {
         popup.big ? PALETTE.fever : PALETTE.good,
         'center',
       );
+      context.globalAlpha = 1;
+    }
+  }
+
+  function drawParticles(state) {
+    for (const p of state.particles) {
+      const r = tileRect(p.cell);
+      const cx = r.x + r.width / 2 + p.x;
+      const cy = r.y + r.height / 2 + p.y;
+      const alpha = 1 - p.age / p.life;
+      context.globalAlpha = alpha;
+      context.fillStyle = p.big ? PALETTE.fever : PALETTE.accent;
+      context.beginPath();
+      context.arc(cx, cy, p.big ? 5 : 3.5, 0, Math.PI * 2);
+      context.fill();
       context.globalAlpha = 1;
     }
   }
@@ -214,28 +246,32 @@ export function createRenderer(canvas) {
     context.textBaseline = 'top';
     text(`Chain: ${state.chain === '' ? 'any letter' : `start with ${state.chain}`}`, px, PANEL.y + 22, 30, PALETTE.accent, 'left');
     text(comboLabel(state.combo), PANEL.x + PANEL.width - 28, PANEL.y + 22, 30, PALETTE.muted, 'right');
-    // Fever hint: how many more words until Fever starts.
-    if (!fever && state.combo > 0 && state.combo < FEVER.combo) {
-      text(`${FEVER.combo - state.combo} more word${FEVER.combo - state.combo > 1 ? 's' : ''} to FEVER`, px, PANEL.y + 56, 20, PALETTE.fever, 'left');
-    }
+    // Hot letter of this round, and the combo progress bar to Fever.
+    text(`Hot letter: ${state.hotLetter}  (x1.5)`, px, PANEL.y + 56, 20, PALETTE.fever, 'left');
+    const comboW = PANEL.width - 56;
+    const comboH = 8;
+    context.fillStyle = PALETTE.timerBack;
+    context.fillRect(px, PANEL.y + 84, comboW, comboH);
+    context.fillStyle = fever ? PALETTE.fever : PALETTE.accent;
+    context.fillRect(px, PANEL.y + 84, comboW * Math.min(1, state.combo / FEVER.combo), comboH);
     // Current word, big.
     const word = state.current === '' ? '—' : state.current;
-    text(word, px, PANEL.y + 78, 52, PALETTE.ink, 'left');
-    text(`${state.current.length} letters`, PANEL.x + PANEL.width - 28, PANEL.y + 96, 22, PALETTE.muted, 'right');
+    text(word, px, PANEL.y + 104, 52, PALETTE.ink, 'left');
+    text(`${state.current.length} letters`, PANEL.x + PANEL.width - 28, PANEL.y + 122, 22, PALETTE.muted, 'right');
     // Feedback message.
     if (state.message !== '') {
-      text(state.message, px, PANEL.y + 152, 22, state.messageGood ? PALETTE.good : PALETTE.bad, 'left');
+      text(state.message, px, PANEL.y + 178, 20, state.messageGood ? PALETTE.good : PALETTE.bad, 'left');
     }
     // Words found.
-    text('Words found', px, PANEL.y + 196, 24, PALETTE.muted, 'left');
+    text('Words found', px, PANEL.y + 222, 24, PALETTE.muted, 'left');
     const found = state.found;
     const shown = found.slice(Math.max(0, found.length - 6));
     for (let i = 0; i < shown.length; i += 1) {
       const entry = shown[i];
-      text(`${entry.word}  +${entry.points}`, px, PANEL.y + 232 + i * 30, 22, PALETTE.ink, 'left');
+      text(`${entry.word}  +${entry.points}`, px, PANEL.y + 258 + i * 30, 22, PALETTE.ink, 'left');
     }
     if (found.length > 6) {
-      text(`… and ${found.length - 6} more`, px, PANEL.y + 232 + 6 * 30, 22, PALETTE.muted, 'left');
+      text(`… and ${found.length - 6} more`, px, PANEL.y + 258 + 6 * 30, 22, PALETTE.muted, 'left');
     }
     // Buttons.
     for (const name of ['submit', 'clear']) {
@@ -283,6 +319,8 @@ export function createRenderer(canvas) {
     'use one and the word pays double or triple.',
     'Chain 3 words in a row and FEVER starts:',
     '12 seconds of double points.',
+    'Rare letters (Q, Z, X, J, K) pay x1.5 — spot the red dot.',
+    'One letter per round is HOT (x1.5) — watch the panel.',
     'Long words buy time: 5 letters +2s, 7 letters +4s.',
     'A word scores its length squared, times your combo.',
     'Used letters are replaced, so the grid keeps changing.',
@@ -327,6 +365,7 @@ export function createRenderer(canvas) {
     }
     drawGrid(state);
     drawHud(state, best);
+    drawParticles(state);
     drawPopups(state);
     if (screen === SCREEN_PAUSED) {
       drawPanel('Paused', ['The letters will wait for you.'], 'Press P to resume');

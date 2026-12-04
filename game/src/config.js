@@ -37,6 +37,21 @@ export const TIME_BONUS = { len5: 2, len7: 4 };
 /** Floating score popups rise and fade over this many seconds. */
 export const POPUP_SECONDS = 1.1;
 
+/** Rare letters: a word holding one of these earns the RARE_MULT bonus. */
+export const RARE_LETTERS = 'QZXJK';
+export const RARE_MULT = 1.5;
+
+/** Hot letter: one letter per round is hot — using it earns HOT_MULT.
+ * The hot letter is picked when the round starts and shown in the HUD. */
+export const HOT_MULT = 1.5;
+
+/** Particles: a submitted word bursts this many sparks from its tiles,
+ * each living PARTICLE_SECONDS. */
+export const PARTICLES = { count: 14, seconds: 0.7 };
+
+/** A tile that was just refilled drops in over this many seconds. */
+export const DROP_SECONDS = 0.25;
+
 // Letter weights for fresh tiles, roughly English frequency.
 export const LETTER_BAG =
   'EEEEEEEEEEEEAAAAAAAAAIIIIIIIIIOOOOOOOONNNNNNRRRRRRTTTTTTLLLLSSSSUUUUDDDDGGGBBCCMMPPFFHHVVWWYYKJXQZ';

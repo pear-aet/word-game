@@ -4,7 +4,7 @@
 // returns what happened as bit flags, so the caller can react without the
 // world knowing about screens or sound. Nothing here allocates after
 // createWorld returns, except the short words-found list and the popups.
-import { BONUS, FEVER, GRID, MIN_WORD, POPUP_SECONDS, ROUND_SECONDS, TIME_BONUS, TOP_WORDS } from './config.js';
+import { BONUS, DROP_SECONDS, FEVER, GRID, HOT_MULT, MIN_WORD, PARTICLES, POPUP_SECONDS, RARE_LETTERS, RARE_MULT, ROUND_SECONDS, TIME_BONUS, TOP_WORDS } from './config.js';
 import { PREFIXES, WORDS, isWord, randomLetter } from './words.js';
 
 export const EVENT_GOOD = 1;
@@ -31,14 +31,18 @@ export function createWorld(random) {
   const letters = new Array(CELLS).fill('A');
   // Per-cell points multiplier: 1 normally, 2 or 3 on a bonus tile.
   const bonus = new Array(CELLS).fill(1);
+  // Per-cell drop-in age: a refilled tile slides in over DROP_SECONDS.
+  const dropAge = new Array(CELLS).fill(99);
   const state = {
     letters,
     bonus,
+    dropAge,
     selection: [],
     current: '',
     score: 0,
     combo: 0,
     chain: '',
+    hotLetter: '',
     found: [],
     bestWord: '',
     topWords: [],
@@ -50,6 +54,7 @@ export function createWorld(random) {
     feverLeft: 0,
     feverCount: 0,
     popups: [],
+    particles: [],
   };
 
   function rollBonus() {
@@ -68,6 +73,9 @@ export function createWorld(random) {
 
   function reset() {
     fillGrid();
+    // One letter per round is hot: pick one that is actually on the grid,
+    // so the player can always use it. Using it in a word pays extra.
+    state.hotLetter = letters[Math.floor(random() * CELLS)];
     state.selection = [];
     state.current = '';
     state.score = 0;
@@ -84,6 +92,8 @@ export function createWorld(random) {
     state.feverLeft = 0;
     state.feverCount = 0;
     state.popups = [];
+    state.particles = [];
+    for (let i = 0; i < CELLS; i += 1) dropAge[i] = 99;
   }
 
   /** Can tile `cell` be added to the selection right now? */
@@ -115,6 +125,7 @@ export function createWorld(random) {
     for (const cell of state.selection) {
       letters[cell] = randomLetter(random);
       bonus[cell] = rollBonus();
+      dropAge[cell] = 0;
     }
   }
 
@@ -168,7 +179,7 @@ export function createWorld(random) {
       fillGrid();
     }
     state.chain = '';
-    state.message += ' No word starts with that letter — chain reset, any letter goes.';
+    state.message += ' Chain reset.';
   }
 
   /**
@@ -198,7 +209,17 @@ export function createWorld(random) {
       if (bonus[cell] > mult) mult = bonus[cell];
     }
     const fever = state.feverLeft > 0;
-    const points = word.length * word.length * (state.combo + 1) * mult * (fever ? 2 : 1);
+    // Rare letters (Q, Z, X, J, K) and the round's hot letter pay extra.
+    const upper = word.toUpperCase();
+    let rare = false;
+    for (const ch of upper) {
+      if (RARE_LETTERS.includes(ch)) { rare = true; break; }
+    }
+    const hot = upper.includes(state.hotLetter);
+    let extra = 1;
+    if (rare) extra *= RARE_MULT;
+    if (hot) extra *= HOT_MULT;
+    const points = Math.round(word.length * word.length * (state.combo + 1) * mult * extra * (fever ? 2 : 1));
     state.score += points;
     state.combo += 1;
     state.found.push({ word, points });
@@ -217,6 +238,23 @@ export function createWorld(random) {
     // Floating score popup over the last tile of the word.
     const lastCell = state.selection[state.selection.length - 1];
     state.popups.push({ cell: lastCell, text: `+${points}`, age: 0, big: mult > 1 || fever });
+    // Sparks burst from every tile of the word.
+    for (const cell of state.selection) {
+      for (let i = 0; i < PARTICLES.count; i += 1) {
+        const angle = random() * Math.PI * 2;
+        const speed = 60 + random() * 140;
+        state.particles.push({
+          cell,
+          x: 0,
+          y: 0,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 60,
+          age: 0,
+          life: PARTICLES.seconds * (0.6 + random() * 0.4),
+          big: mult > 1 || fever,
+        });
+      }
+    }
     // Fever starts at the combo threshold and re-triggers while it lasts.
     let event = EVENT_GOOD;
     if (state.combo >= FEVER.combo && state.feverLeft <= 0) {
@@ -224,10 +262,13 @@ export function createWorld(random) {
       state.feverCount += 1;
       event |= EVENT_FEVER;
     }
-    let msg = `+${points} "${word}"! Combo x${state.combo}.`;
-    if (mult > 1) msg += ` Bonus x${mult}!`;
-    if (fever) msg += ' Fever x2!';
-    if (timeAdded > 0) msg += ` +${timeAdded}s!`;
+    let msg = `+${points} "${word}"!`;
+    if (state.combo > 1) msg += ` Combo x${state.combo}`;
+    if (mult > 1) msg += ` x${mult}`;
+    if (rare) msg += ' Rare';
+    if (hot) msg += ' Hot';
+    if (fever) msg += ' Fever x2';
+    if (timeAdded > 0) msg += ` +${timeAdded}s`;
     if (event & EVENT_FEVER) msg += ' FEVER!';
     state.message = msg;
     state.messageGood = true;
@@ -243,6 +284,18 @@ export function createWorld(random) {
     for (let i = state.popups.length - 1; i >= 0; i -= 1) {
       state.popups[i].age += dt;
       if (state.popups[i].age >= POPUP_SECONDS) state.popups.splice(i, 1);
+    }
+    // Particles fly and fade; refilled tiles finish dropping in.
+    for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+      const p = state.particles[i];
+      p.age += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 220 * dt;
+      if (p.age >= p.life) state.particles.splice(i, 1);
+    }
+    for (let i = 0; i < CELLS; i += 1) {
+      if (dropAge[i] < DROP_SECONDS) dropAge[i] = Math.min(DROP_SECONDS, dropAge[i] + dt);
     }
     if (!playing) return 0;
     state.elapsed += dt;
