@@ -14,7 +14,11 @@ A 4×4 grid of letter tiles. Click neighbouring letters (including diagonals) to
 
 **Bonus tiles:** gold tiles are x2, purple tiles are x3. Use one in a word and the whole word pays double or triple.
 
-**Fever:** chain 3 words in a row and Fever starts — 12 seconds of double points on everything, with the board glowing orange.
+**Fever:** chain 3 words in a row and Fever starts — 12 seconds of double points on everything, with the board glowing orange. The combo bar in the panel shows how close you are.
+
+**Rare letters:** words holding Q, Z, X, J or K pay x1.5 — spot the red dot on those tiles.
+
+**Hot letter:** one letter per round is hot (shown in the panel) — use it in a word and it pays x1.5.
 
 **Long words buy time:** 5 letters adds 2 seconds, 7 letters adds 4 seconds, so a big word keeps the round alive.
 
