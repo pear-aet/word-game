@@ -4,13 +4,19 @@
 [![rank](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/pear-aet/word-game/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
 [![reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/pear-aet/word-game/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
 
-A word game people want to play: a 4×4 letter grid, a chain rule that turns every word into the next word's starting letter, and 90 seconds to chain as many as you can. Built for the [make.fun best word game bounty](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01) — $100, top 10 paid, judged head-to-head by an AI judge on fun and originality. Next round Dec 4 11:46 CST, deadline Dec 7 04:00 CST.
+A word game people want to play: a 4×4 letter grid, a chain rule that turns every word into the next word's starting letter, bonus tiles, a Fever mode, and 90 seconds to chain as many as you can. Built for the [make.fun best word game bounty](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01) — $100, top 10 paid, judged head-to-head by an AI judge on fun and originality. Next round Dec 5 19:53 CST, deadline Dec 7 04:00 CST.
 
 ## The game
 
 A 4×4 grid of letter tiles. Click neighbouring letters (including diagonals) to spell a word, 3 letters or more, then submit it.
 
 **The twist — the chain:** every word after the first must start with the last letter of the word before it. The tiles that can start the next word glow green, and the chain letter is shown big in the panel. A word scores its length squared, times your combo — and the combo rises with every consecutive valid word, so chaining long words pays. Used letters are replaced, so the grid keeps changing.
+
+**Bonus tiles:** gold tiles are x2, purple tiles are x3. Use one in a word and the whole word pays double or triple.
+
+**Fever:** chain 3 words in a row and Fever starts — 12 seconds of double points on everything, with the board glowing orange.
+
+**Long words buy time:** 5 letters adds 2 seconds, 7 letters adds 4 seconds, so a big word keeps the round alive.
 
 90 seconds a round. Click a tile or drag across tiles, Enter to submit, Backspace to clear, P to pause. Your best score is kept in the browser.
 
